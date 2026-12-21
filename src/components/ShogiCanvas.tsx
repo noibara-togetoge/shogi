@@ -17,6 +17,8 @@ interface ShogiCanvasProps {
   selection: Selection;
   legalTargets: LegalTarget[];
   cameraMode: CameraMode;
+  perspective?: Player;
+  pieceAssist?: boolean;
   animateMove: Move | null;
   guide?: GuideHighlight | null;
   onSquareTap: (pos: Position) => void;
@@ -29,6 +31,8 @@ export function ShogiCanvas({
   selection,
   legalTargets,
   cameraMode,
+  perspective = 'b',
+  pieceAssist = false,
   animateMove,
   guide = null,
   onSquareTap,
@@ -63,8 +67,19 @@ export function ShogiCanvas({
   }, [cameraMode]);
 
   useEffect(() => {
-    controllerRef.current?.syncState(state, selection, legalTargets, animateMove, guide);
-  }, [state, selection, legalTargets, animateMove, guide]);
+    controllerRef.current?.setPerspective(perspective);
+  }, [perspective]);
+
+  useEffect(() => {
+    controllerRef.current?.syncState(
+      state,
+      selection,
+      legalTargets,
+      animateMove,
+      guide,
+      pieceAssist,
+    );
+  }, [state, selection, legalTargets, animateMove, guide, pieceAssist, perspective]);
 
   return (
     <div

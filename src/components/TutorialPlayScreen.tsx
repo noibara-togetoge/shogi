@@ -21,6 +21,7 @@ import type {
   TutorialUnit,
 } from '../data/tutorials';
 import type { CameraMode, GuideHighlight, Selection } from '../scene';
+import { soundManager } from '../utils/sound';
 import { ShogiCanvas, type LegalTarget } from './ShogiCanvas';
 import { PromotionModal } from './PromotionModal';
 import { ConfettiBurst } from './ConfettiBurst';
@@ -34,9 +35,12 @@ interface TutorialPlayScreenProps {
   unit: TutorialUnit;
   nextUnit: TutorialUnit | null;
   completedSet: ReadonlySet<string>;
+  defaultCameraMode: CameraMode;
+  pieceAssist: boolean;
   onMarkStepCompleted: (stepId: string) => void;
   onBackToList: () => void;
   onSelectUnit: (unitId: string) => void;
+  onOpenSettings: () => void;
 }
 
 declare global {
@@ -58,9 +62,12 @@ export function TutorialPlayScreen({
   unit,
   nextUnit,
   completedSet,
+  defaultCameraMode,
+  pieceAssist,
   onMarkStepCompleted,
   onBackToList,
   onSelectUnit,
+  onOpenSettings,
 }: TutorialPlayScreenProps) {
   // Start at the first uncompleted step in this unit (or step 0 if all completed)
   const initialIndex = useMemo(() => {
@@ -78,7 +85,11 @@ export function TutorialPlayScreen({
   const [selection, setSelection] = useState<Selection>(null);
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
   const [lastAnimatedMove, setLastAnimatedMove] = useState<Move | null>(null);
-  const [cameraMode, setCameraMode] = useState<CameraMode>('3d');
+  const [cameraMode, setCameraMode] = useState<CameraMode>(defaultCameraMode);
+
+  useEffect(() => {
+    setCameraMode(defaultCameraMode);
+  }, [defaultCameraMode]);
 
   const [showHint, setShowHint] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'info'; text: string } | null>(
@@ -179,6 +190,9 @@ export function TutorialPlayScreen({
       if (step.type !== 'move') return;
       const moveStep: MoveTutorialStep = step;
       const usi = moveToUsi(move);
+      const isCapture =
+        move.kind === 'move' && gameState.board[move.to.row][move.to.col] !== null;
+      const isPromote = move.kind === 'move' && move.promote;
       const nextState = applyMove(gameState, move);
 
       setGameState(nextState);
@@ -189,6 +203,7 @@ export function TutorialPlayScreen({
       const isExpected = currentExpectedMoves.includes(usi);
 
       if (!isExpected) {
+        soundManager.playError();
         setFeedback({
           kind: 'error',
           text:
@@ -211,6 +226,7 @@ export function TutorialPlayScreen({
       }
 
       // Expected move matched! Check if there is a follow-up opponent response
+      soundManager.playMove(isCapture, isPromote);
       setFeedback(null);
       setShowHint(false);
 
@@ -228,7 +244,11 @@ export function TutorialPlayScreen({
               : findMoveByUsi(nextState, nextFollow.opponentMove);
 
           if (oppMove) {
+            const oppCapture =
+              oppMove.kind === 'move' &&
+              nextState.board[oppMove.to.row][oppMove.to.col] !== null;
             const afterOpp = applyMove(nextState, oppMove);
+            soundManager.playMove(oppCapture, oppMove.kind === 'move' && oppMove.promote);
             setGameState(afterOpp);
             setLastAnimatedMove(oppMove);
           }
@@ -240,6 +260,7 @@ export function TutorialPlayScreen({
       }
 
       // Step completed!
+      schedule(() => soundManager.playSuccess(), 160);
       setIsStepCleared(true);
       onMarkStepCompleted(moveStep.id);
     },
@@ -351,11 +372,13 @@ export function TutorialPlayScreen({
       if (step.type !== 'quiz' || isStepCleared) return;
       const quizStep: QuizTutorialStep = step;
       if (optionIndex === quizStep.correctOptionIndex) {
+        soundManager.playSuccess();
         setFeedback(null);
         setShowHint(false);
         setIsStepCleared(true);
         onMarkStepCompleted(quizStep.id);
       } else {
+        soundManager.playError();
         const opt = quizStep.quizOptions[optionIndex];
         setFeedback({
           kind: 'error',
@@ -461,17 +484,27 @@ export function TutorialPlayScreen({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setCameraMode((m) => (m === '3d' ? '2d' : '3d'))}
-          className="inline-flex items-center gap-1 rounded-xl border border-amber-700/50 bg-stone-900 px-2.5 py-1.5 text-xs font-bold text-amber-100 hover:bg-stone-800 active:scale-95 transition-all"
-          title="視点切替"
-        >
-          <span aria-hidden="true">{cameraMode === '3d' ? '📐' : '⬆️'}</span>
-          <span className="hidden sm:inline">
-            {cameraMode === '3d' ? '真上' : '3D'}
-          </span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCameraMode((m) => (m === '3d' ? '2d' : '3d'))}
+            className="inline-flex items-center gap-1 rounded-xl border border-amber-700/50 bg-stone-900 px-2.5 py-1.5 text-xs font-bold text-amber-100 hover:bg-stone-800 active:scale-95 transition-all"
+            title="視点切替"
+          >
+            <span aria-hidden="true">{cameraMode === '3d' ? '📐' : '⬆️'}</span>
+            <span className="hidden sm:inline">
+              {cameraMode === '3d' ? '真上' : '3D'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="設定"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-stone-700/80 bg-stone-900 text-sm text-stone-200 hover:bg-stone-800 active:scale-95 transition-all"
+          >
+            ⚙️
+          </button>
+        </div>
       </header>
 
       {/* Instruction Card */}
@@ -520,6 +553,7 @@ export function TutorialPlayScreen({
           selection={selection}
           legalTargets={legalTargets}
           cameraMode={cameraMode}
+          pieceAssist={pieceAssist}
           animateMove={lastAnimatedMove}
           guide={currentGuide}
           onSquareTap={handleSquareTap}

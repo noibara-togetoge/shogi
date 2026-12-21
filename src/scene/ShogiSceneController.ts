@@ -118,6 +118,8 @@ export class ShogiSceneController {
   private guideHighlightMeshes: THREE.Mesh[] = [];
 
   private cameraMode: CameraMode = '3d';
+  private perspective: Player = 'b';
+  private pieceAssist = false;
   private desiredCamPos = new THREE.Vector3();
   private desiredLookAt = new THREE.Vector3();
   private currentLookAt = new THREE.Vector3();
@@ -126,6 +128,7 @@ export class ShogiSceneController {
 
   private raycaster = new THREE.Raycaster();
   private pointerDownPos: { x: number; y: number } | null = null;
+  private suppressNextClickUntil = 0;
 
   private rafId: number | null = null;
   private lastFrameTime = performance.now();
@@ -183,9 +186,14 @@ export class ShogiSceneController {
 
     this.updateCameraTargets(true);
 
+    this.renderer.domElement.style.touchAction = 'none';
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.addEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.addEventListener('pointercancel', this.handlePointerCancel);
+    this.renderer.domElement.addEventListener('contextmenu', this.handleContextMenu);
+    window.addEventListener('pointerdown', this.handleWindowPointerDown, true);
+    window.addEventListener('keydown', this.handleWindowKeyDown, true);
+    window.addEventListener('click', this.handleWindowClickCapture, true);
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
@@ -370,18 +378,25 @@ export class ShogiSceneController {
     this.updateCameraTargets(false);
   }
 
+  public setPerspective(perspective: Player): void {
+    if (this.perspective === perspective) return;
+    this.perspective = perspective;
+    this.updateCameraTargets(false);
+  }
+
   private updateCameraTargets(immediate: boolean): void {
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
     const aspect = width / height;
 
     const preset = CAMERA_PRESETS[this.cameraMode];
+    const zSign = this.perspective === 'b' ? 1 : -1;
     const elRad = THREE.MathUtils.degToRad(preset.elevationDeg);
     const vFovRad = THREE.MathUtils.degToRad(preset.fov);
     const tanHalfV = Math.tan(vFovRad / 2);
     const tanHalfH = tanHalfV * aspect;
 
-    // Camera basis vectors for elevation `elRad` looking from +Z/+Y toward target
+    // Camera basis vectors for elevation `elRad` looking from +Z (Sente) or -Z (Gote)
     const fY = Math.sin(elRad);
     const fZ = Math.cos(elRad);
     const uY = Math.cos(elRad);
@@ -410,11 +425,11 @@ export class ShogiSceneController {
       }
     }
 
-    this.desiredLookAt.set(0, -0.08, preset.targetZ);
+    this.desiredLookAt.set(0, -0.08, zSign * preset.targetZ);
     this.desiredCamPos.set(
       0,
       this.desiredLookAt.y + requiredDist * fY,
-      this.desiredLookAt.z + requiredDist * fZ,
+      this.desiredLookAt.z + zSign * requiredDist * fZ,
     );
     this.desiredFov = preset.fov;
 
@@ -447,8 +462,8 @@ export class ShogiSceneController {
     }
   }
 
-  private createPieceMesh(piece: Piece): THREE.Mesh {
-    const faceTex = this.textureCache.getPieceFaceTexture(piece);
+  private createPieceMesh(piece: Piece, showAssist = false): THREE.Mesh {
+    const faceTex = this.textureCache.getPieceFaceTexture(piece, showAssist);
     const faceMat = new THREE.MeshStandardMaterial({
       map: faceTex,
       roughness: 0.44,
@@ -468,7 +483,9 @@ export class ShogiSceneController {
     legalTargets: { pos: Position; isCapture: boolean }[],
     animateMove?: Move | null,
     guide?: GuideHighlight | null,
+    pieceAssist = false,
   ): void {
+    this.pieceAssist = pieceAssist;
     this.clearGroup(this.boardPiecesGroup);
     this.clearGroup(this.handPiecesGroup);
     this.clearGroup(this.highlightsGroup);
@@ -495,7 +512,7 @@ export class ShogiSceneController {
             ? { ...piece, promoted: false }
             : piece;
 
-        const mesh = this.createPieceMesh(initialVisualPiece);
+        const mesh = this.createPieceMesh(initialVisualPiece, pieceAssist);
         const worldPos = boardToWorld(row, col);
         const baseRotY = piece.owner === 'b' ? 0 : Math.PI;
         mesh.position.set(worldPos.x, worldPos.y, worldPos.z);
@@ -551,7 +568,7 @@ export class ShogiSceneController {
         const baseRotY = owner === 'b' ? 0 : Math.PI;
         const piece: Piece = { type: pieceType, owner, promoted: false };
 
-        const mesh = this.createPieceMesh(piece);
+        const mesh = this.createPieceMesh(piece, pieceAssist);
         mesh.position.set(worldPos.x, worldPos.y, worldPos.z);
         mesh.rotation.y = baseRotY;
 
@@ -582,9 +599,14 @@ export class ShogiSceneController {
             depthWrite: false,
           });
           const badge = new THREE.Mesh(badgeGeom, badgeMat);
-          badge.rotation.x = -Math.PI / 2;
+          badge.rotation.set(
+            -Math.PI / 2,
+            0,
+            this.perspective === 'w' ? Math.PI : 0,
+          );
+          const xSign = this.perspective === 'b' ? 1 : -1;
           badge.position.set(
-            worldPos.x + 0.36,
+            worldPos.x + 0.36 * xSign,
             KOMADAI_TOP_Y + 0.28,
             worldPos.z + (owner === 'b' ? 0.36 : -0.36),
           );
@@ -739,23 +761,24 @@ export class ShogiSceneController {
     // Legal destination highlights
     for (const target of legalTargets) {
       const color = target.isCapture ? '#f97316' : '#10b981';
+      const boost = this.pieceAssist ? 0.14 : 0;
       this.addSquareHighlight(
         target.pos.row,
         target.pos.col,
         color,
-        target.isCapture ? 0.48 : 0.38,
+        (target.isCapture ? 0.48 : 0.38) + boost,
         0.009,
-        0.9,
+        this.pieceAssist ? 0.94 : 0.9,
       );
 
       // Center indicator dot for non-capture moves so legal squares pop cleanly
       if (!target.isCapture) {
         const pos = boardToWorld(target.pos.row, target.pos.col);
-        const dotGeom = new THREE.CircleGeometry(0.14, 20);
+        const dotGeom = new THREE.CircleGeometry(this.pieceAssist ? 0.18 : 0.14, 20);
         const dotMat = new THREE.MeshBasicMaterial({
           color: '#d1fae5',
           transparent: true,
-          opacity: 0.82,
+          opacity: this.pieceAssist ? 0.94 : 0.82,
           depthWrite: false,
         });
         const dot = new THREE.Mesh(dotGeom, dotMat);
@@ -786,6 +809,28 @@ export class ShogiSceneController {
     }
   }
 
+  private handleContextMenu = (e: MouseEvent): void => {
+    e.preventDefault();
+  };
+
+  private handleWindowPointerDown = (): void => {
+    this.suppressNextClickUntil = 0;
+  };
+
+  private handleWindowKeyDown = (): void => {
+    this.suppressNextClickUntil = 0;
+  };
+
+  private handleWindowClickCapture = (e: MouseEvent): void => {
+    if (this.suppressNextClickUntil === 0) return;
+    const shouldSuppress = performance.now() <= this.suppressNextClickUntil;
+    this.suppressNextClickUntil = 0;
+    if (shouldSuppress) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
   private handlePointerDown = (e: PointerEvent): void => {
     if (!e.isPrimary) return;
     this.pointerDownPos = { x: e.clientX, y: e.clientY };
@@ -803,6 +848,10 @@ export class ShogiSceneController {
 
     // Treat as a tap only if finger/mouse barely moved
     if (Math.hypot(dx, dy) > 14) return;
+
+    // Prevent the trailing compatibility click event from firing on overlays
+    // (such as PromotionModal) that mount synchronously in response to this tap.
+    this.suppressNextClickUntil = performance.now() + 500;
 
     const rect = this.renderer.domElement.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
@@ -908,7 +957,10 @@ export class ShogiSceneController {
           anim.swappedTexture = true;
           const mats = anim.mesh.material;
           if (Array.isArray(mats) && mats[0] instanceof THREE.MeshStandardMaterial) {
-            mats[0].map = this.textureCache.getPieceFaceTexture(anim.promotedPiece);
+            mats[0].map = this.textureCache.getPieceFaceTexture(
+              anim.promotedPiece,
+              this.pieceAssist,
+            );
             mats[0].needsUpdate = true;
           }
         }
@@ -954,6 +1006,10 @@ export class ShogiSceneController {
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.removeEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('pointercancel', this.handlePointerCancel);
+    this.renderer.domElement.removeEventListener('contextmenu', this.handleContextMenu);
+    window.removeEventListener('pointerdown', this.handleWindowPointerDown, true);
+    window.removeEventListener('keydown', this.handleWindowKeyDown, true);
+    window.removeEventListener('click', this.handleWindowClickCapture, true);
 
     this.clearGroup(this.boardPiecesGroup);
     this.clearGroup(this.handPiecesGroup);

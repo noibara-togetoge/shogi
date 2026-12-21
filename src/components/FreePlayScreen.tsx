@@ -16,6 +16,7 @@ import {
   type Position,
 } from '../core';
 import type { CameraMode, Selection } from '../scene';
+import { soundManager } from '../utils/sound';
 import { ShogiCanvas, type LegalTarget } from './ShogiCanvas';
 import { GameFooter, GameHeader } from './GameHud';
 import { PromotionModal } from './PromotionModal';
@@ -26,7 +27,10 @@ interface PendingPromotion {
 }
 
 interface FreePlayScreenProps {
+  defaultCameraMode: CameraMode;
+  pieceAssist: boolean;
   onBackHome: () => void;
+  onOpenSettings: () => void;
 }
 
 declare global {
@@ -45,12 +49,21 @@ declare global {
   }
 }
 
-export function FreePlayScreen({ onBackHome }: FreePlayScreenProps) {
+export function FreePlayScreen({
+  defaultCameraMode,
+  pieceAssist,
+  onBackHome,
+  onOpenSettings,
+}: FreePlayScreenProps) {
   const [gameState, setGameState] = useState<GameState>(() => createInitialState());
   const [selection, setSelection] = useState<Selection>(null);
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
-  const [cameraMode, setCameraMode] = useState<CameraMode>('3d');
+  const [cameraMode, setCameraMode] = useState<CameraMode>(defaultCameraMode);
   const [lastAnimatedMove, setLastAnimatedMove] = useState<Move | null>(null);
+
+  useEffect(() => {
+    setCameraMode(defaultCameraMode);
+  }, [defaultCameraMode]);
 
   const status = useMemo(() => getGameStatus(gameState), [gameState]);
   const isFinished = status.kind === 'checkmate' || status.kind === 'stalemate';
@@ -76,12 +89,28 @@ export function FreePlayScreen({ onBackHome }: FreePlayScreenProps) {
     return Array.from(map.values());
   }, [selectedLegalMoves, gameState.board]);
 
-  const commitMove = useCallback((move: Move) => {
-    setGameState((prev) => applyMove(prev, move));
-    setSelection(null);
-    setPendingPromotion(null);
-    setLastAnimatedMove(move);
-  }, []);
+  const commitMove = useCallback(
+    (move: Move) => {
+      const isCapture =
+        move.kind === 'move' && gameState.board[move.to.row][move.to.col] !== null;
+      const isPromote = move.kind === 'move' && move.promote;
+      const next = applyMove(gameState, move);
+      const nextStatus = getGameStatus(next);
+
+      soundManager.playMove(isCapture, isPromote);
+      if (nextStatus.kind === 'checkmate' || nextStatus.kind === 'stalemate') {
+        window.setTimeout(() => soundManager.playSuccess(), 180);
+      } else if (nextStatus.kind === 'check') {
+        window.setTimeout(() => soundManager.playCheck(), 90);
+      }
+
+      setGameState(next);
+      setSelection(null);
+      setPendingPromotion(null);
+      setLastAnimatedMove(move);
+    },
+    [gameState],
+  );
 
   const handleSquareTap = useCallback(
     (pos: Position) => {
@@ -208,6 +237,7 @@ export function FreePlayScreen({ onBackHome }: FreePlayScreenProps) {
         moveNumber={gameState.moveNumber}
         status={status}
         onBackHome={onBackHome}
+        onOpenSettings={onOpenSettings}
       />
 
       <main className="relative flex-1 min-h-0 w-full overflow-hidden">
@@ -216,6 +246,7 @@ export function FreePlayScreen({ onBackHome }: FreePlayScreenProps) {
           selection={selection}
           legalTargets={legalTargets}
           cameraMode={cameraMode}
+          pieceAssist={pieceAssist}
           animateMove={lastAnimatedMove}
           onSquareTap={handleSquareTap}
           onHandTap={handleHandTap}

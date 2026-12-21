@@ -6,6 +6,7 @@ interface GameHeaderProps {
   moveNumber: number;
   status: GameStatus;
   onBackHome?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export function GameHeader({
@@ -13,6 +14,7 @@ export function GameHeader({
   moveNumber,
   status,
   onBackHome,
+  onOpenSettings,
 }: GameHeaderProps) {
   const isSente = turn === 'b';
   const isFinished = status.kind === 'checkmate' || status.kind === 'stalemate';
@@ -66,19 +68,31 @@ export function GameHeader({
         </span>
       </div>
 
-      {statusText ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`rounded-full border px-3 py-1 text-xs font-extrabold tracking-wide shadow-md sm:text-sm ${statusClass}`}
-        >
-          {statusText}
-        </div>
-      ) : (
-        <span className="text-xs font-semibold tracking-wider text-amber-200/70">
-          フリー対局
-        </span>
-      )}
+      <div className="flex items-center gap-1.5">
+        {statusText ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`rounded-full border px-3 py-1 text-xs font-extrabold tracking-wide shadow-md sm:text-sm ${statusClass}`}
+          >
+            {statusText}
+          </div>
+        ) : (
+          <span className="text-xs font-semibold tracking-wider text-amber-200/70">
+            フリー対局
+          </span>
+        )}
+        {onOpenSettings && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="設定"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-stone-700/80 bg-stone-900 text-sm text-stone-200 hover:bg-stone-800 active:scale-95 transition-all"
+          >
+            ⚙️
+          </button>
+        )}
+      </div>
     </header>
   );
 }

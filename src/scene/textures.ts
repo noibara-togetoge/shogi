@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOARD_SIZE, getPieceKanji, type Piece } from '../core';
+import { BOARD_SIZE, getPieceKanji, getSenteMovePattern, type Piece } from '../core';
 import {
   BOARD_INNER_H,
   BOARD_INNER_W,
@@ -249,8 +249,11 @@ export class PieceTextureCache {
     return this.pieceWoodTexture;
   }
 
-  getPieceFaceTexture(piece: Pick<Piece, 'type' | 'owner' | 'promoted'>): THREE.CanvasTexture {
-    const key = `${piece.type}_${piece.owner}_${piece.promoted ? '1' : '0'}`;
+  getPieceFaceTexture(
+    piece: Pick<Piece, 'type' | 'owner' | 'promoted'>,
+    showAssist = false,
+  ): THREE.CanvasTexture {
+    const key = `${piece.type}_${piece.owner}_${piece.promoted ? '1' : '0'}_${showAssist ? 'a' : 'n'}`;
     const existing = this.faceCache.get(key);
     if (existing) return existing;
 
@@ -281,8 +284,9 @@ export class PieceTextureCache {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font =
-      '900 132px "Hiragino Mincho ProN", "Yu Mincho", "BIZ UDMincho", "MS PMincho", "Hiragino Kaku Gothic ProN", serif';
+    ctx.font = showAssist
+      ? '900 116px "Hiragino Mincho ProN", "Yu Mincho", "BIZ UDMincho", "MS PMincho", "Hiragino Kaku Gothic ProN", serif'
+      : '900 132px "Hiragino Mincho ProN", "Yu Mincho", "BIZ UDMincho", "MS PMincho", "Hiragino Kaku Gothic ProN", serif';
 
     // Subtle carved highlight
     ctx.fillStyle = 'rgba(255, 245, 220, 0.55)';
@@ -291,6 +295,54 @@ export class PieceTextureCache {
     // Main sumi-black or crimson-red ink
     ctx.fillStyle = isPromoted ? '#c41c1c' : '#1b120b';
     ctx.fillText(kanji, 128, 145);
+
+    // Beginner piece-movement assist dots around the piece perimeter
+    if (showAssist) {
+      const pattern = getSenteMovePattern(piece.type, piece.promoted);
+      const cx = 128;
+      const cy = 142;
+
+      const drawDot = (dx: number, dy: number, isSlide: boolean, isKnight = false) => {
+        const dist = isKnight ? 92 : 84;
+        const angle = Math.atan2(dy, dx);
+        const px = cx + Math.cos(angle) * dist;
+        const py = cy + Math.sin(angle) * (dy < 0 ? dist * 0.98 : dist * 0.88);
+
+        ctx.save();
+        ctx.translate(px, py);
+        if (isSlide) {
+          ctx.rotate(angle);
+          ctx.beginPath();
+          ctx.moveTo(12, 0);
+          ctx.lineTo(-7, -8);
+          ctx.lineTo(-4, 0);
+          ctx.lineTo(-7, 8);
+          ctx.closePath();
+          ctx.fillStyle = isPromoted ? '#dc2626' : '#0284c7';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, isKnight ? 8.5 : 7.5, 0, Math.PI * 2);
+          ctx.fillStyle = isKnight ? '#d97706' : isPromoted ? '#dc2626' : '#059669';
+          ctx.fill();
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      for (const [dRow, dCol] of pattern.steps) {
+        const isKnight = Math.abs(dRow) === 2;
+        drawDot(dCol, dRow, false, isKnight);
+      }
+      for (const [dRow, dCol] of pattern.slides) {
+        drawDot(dCol, dRow, true, false);
+      }
+    }
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;

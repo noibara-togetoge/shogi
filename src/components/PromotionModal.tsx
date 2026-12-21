@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { getPieceFullName, getPieceKanji, type BoardMove } from '../core';
 
 interface PromotionModalProps {
@@ -13,6 +14,7 @@ export function PromotionModal({
   onChoose,
   onCancel,
 }: PromotionModalProps) {
+  const backdropPointerDownRef = useRef(false);
   const basePiece = unpromotedMove.piece;
   const promotedPiece = { ...basePiece, promoted: true };
 
@@ -27,7 +29,18 @@ export function PromotionModal({
       role="dialog"
       aria-modal="true"
       aria-label="成るかどうかの選択"
-      onClick={onCancel}
+      onPointerDown={(e) => {
+        backdropPointerDownRef.current = e.target === e.currentTarget;
+      }}
+      onPointerCancel={() => {
+        backdropPointerDownRef.current = false;
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && backdropPointerDownRef.current) {
+          backdropPointerDownRef.current = false;
+          onCancel();
+        }
+      }}
     >
       <div
         className="w-full max-w-xs rounded-2xl border border-amber-500/35 bg-stone-900/95 p-5 shadow-2xl shadow-black/70"

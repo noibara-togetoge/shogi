@@ -1,27 +1,52 @@
 interface HomeScreenProps {
-  totalCompleted: number;
-  totalSteps: number;
-  overallPercent: number;
+  tutorialCompleted: number;
+  tutorialTotal: number;
+  tutorialPercent: number;
   completedUnitsCount: number;
   totalUnits: number;
+  tsumeSolved: number;
+  tsumeTotal: number;
+  tsumePercent: number;
   onOpenTutorials: () => void;
+  onOpenTsume: () => void;
+  onOpenBotPlay: () => void;
   onOpenFreePlay: () => void;
+  onOpenSettings: () => void;
 }
 
 export function HomeScreen({
-  totalCompleted,
-  totalSteps,
-  overallPercent,
+  tutorialCompleted,
+  tutorialTotal,
+  tutorialPercent,
   completedUnitsCount,
   totalUnits,
+  tsumeSolved,
+  tsumeTotal,
+  tsumePercent,
   onOpenTutorials,
+  onOpenTsume,
+  onOpenBotPlay,
   onOpenFreePlay,
+  onOpenSettings,
 }: HomeScreenProps) {
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-y-auto bg-gradient-to-b from-[#231913] via-[#1a130f] to-[#120d0a] text-stone-100">
-      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-10">
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
+        {/* Top utility row with Settings button */}
+        <div className="flex items-center justify-end">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="設定をひらく"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-700/40 bg-stone-900/85 px-3 py-1.5 text-xs font-bold text-amber-100 shadow-sm hover:bg-stone-800 active:scale-95 transition-all"
+          >
+            <span aria-hidden="true">⚙️</span>
+            <span>設定</span>
+          </button>
+        </div>
+
         {/* Hero Header */}
-        <header className="flex flex-col items-center text-center">
+        <header className="mt-1 flex flex-col items-center text-center">
           <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-200 via-amber-300 to-amber-500 shadow-lg shadow-amber-900/40">
             <span className="font-serif text-3xl font-black text-stone-950 leading-none">
               玉
@@ -35,42 +60,64 @@ export function HomeScreen({
           </p>
         </header>
 
-        {/* Overall Tutorial Progress Card */}
+        {/* Overall Progress Summary Card */}
         <section
-          aria-label="チュートリアル進捗"
-          className="mt-5 rounded-2xl border border-amber-700/35 bg-stone-900/80 p-4 shadow-lg shadow-black/30 backdrop-blur-sm"
+          aria-label="学習進捗サマリー"
+          className="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-amber-700/35 bg-stone-900/80 p-4 shadow-lg shadow-black/30 backdrop-blur-sm sm:grid-cols-2"
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-base leading-none" aria-hidden="true">
-                📚
-              </span>
-              <span className="text-xs font-bold tracking-wide text-amber-100 sm:text-sm">
-                チュートリアル進捗
-              </span>
-            </div>
-            <div className="flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-sm font-extrabold text-amber-400">
-                {overallPercent}%
-              </span>
-              <span className="text-xs text-stone-400">
-                ({totalCompleted}/{totalSteps} ステップ)
+          {/* Tutorial Progress */}
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm leading-none" aria-hidden="true">
+                  📚
+                </span>
+                <span className="text-xs font-bold tracking-wide text-amber-100">
+                  チュートリアル
+                </span>
+              </div>
+              <span className="text-xs font-extrabold text-amber-400 tabular-nums">
+                {tutorialCompleted}/{tutorialTotal} ({tutorialPercent}%)
               </span>
             </div>
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-stone-800">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-300 transition-all duration-500"
+                style={{ width: `${tutorialPercent}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-stone-400">
+              {completedUnitsCount}/{totalUnits} ユニット完了
+            </p>
           </div>
 
-          <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-stone-800">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-300 transition-all duration-500"
-              style={{ width: `${overallPercent}%` }}
-            />
+          {/* Tsume Progress */}
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm leading-none" aria-hidden="true">
+                  🧩
+                </span>
+                <span className="text-xs font-bold tracking-wide text-rose-100">
+                  詰将棋クリア
+                </span>
+              </div>
+              <span className="text-xs font-extrabold text-rose-300 tabular-nums">
+                {tsumeSolved}/{tsumeTotal}問 ({tsumePercent}%)
+              </span>
+            </div>
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-stone-800">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-rose-500 via-orange-400 to-amber-300 transition-all duration-500"
+                style={{ width: `${tsumePercent}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-stone-400">
+              {tsumeSolved === tsumeTotal
+                ? '全30問制覇おめでとう！'
+                : '1手・3手・5手詰めに挑戦しよう'}
+            </p>
           </div>
-
-          <p className="mt-2 text-[11px] text-stone-400">
-            {completedUnitsCount === totalUnits
-              ? '全ユニット制覇おめでとうございます！フリー対局も楽しもう！'
-              : `${completedUnitsCount}/${totalUnits} ユニット完了 — 1レッスン1〜2分でサクッと学べます`}
-          </p>
         </section>
 
         {/* Mode Selection Grid */}
@@ -109,7 +156,73 @@ export function HomeScreen({
             </div>
           </button>
 
-          {/* Mode 2: Free Play */}
+          {/* Mode 2: Tsume Shogi */}
+          <button
+            type="button"
+            onClick={onOpenTsume}
+            className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-rose-500/45 bg-gradient-to-br from-rose-950/55 via-stone-900/90 to-stone-950 p-4 text-left shadow-lg shadow-black/30 hover:border-rose-400 active:scale-[0.98] transition-all sm:p-5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-500/20 text-2xl ring-1 ring-rose-400/40">
+                🧩
+              </div>
+              <span className="rounded-full border border-rose-400/40 bg-rose-500/20 px-2.5 py-0.5 text-[11px] font-bold text-rose-200 tabular-nums">
+                {tsumeSolved === tsumeTotal
+                  ? '★ 全30問クリア'
+                  : `${tsumeSolved}/${tsumeTotal}問`}
+              </span>
+            </div>
+
+            <div className="mt-3">
+              <h2 className="text-base font-extrabold text-rose-50 group-hover:text-white sm:text-lg">
+                詰将棋
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-stone-300">
+                1手・3手・5手詰めの厳選30問！実戦で役立つ詰みの手筋をパズル感覚で鍛えます。
+              </p>
+            </div>
+
+            <div className="mt-3 flex items-center text-xs font-bold text-rose-300">
+              <span>パズルに挑戦する</span>
+              <span className="ml-1 transition-transform group-hover:translate-x-1">
+                →
+              </span>
+            </div>
+          </button>
+
+          {/* Mode 3: Bot Battle */}
+          <button
+            type="button"
+            onClick={onOpenBotPlay}
+            className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-sky-500/45 bg-gradient-to-br from-sky-950/55 via-stone-900/90 to-stone-950 p-4 text-left shadow-lg shadow-black/30 hover:border-sky-400 active:scale-[0.98] transition-all sm:p-5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/20 text-2xl ring-1 ring-sky-400/40">
+                🤖
+              </div>
+              <span className="rounded-full border border-sky-400/40 bg-sky-500/20 px-2.5 py-0.5 text-[11px] font-bold text-sky-200">
+                Lv.1〜3・駒落ち
+              </span>
+            </div>
+
+            <div className="mt-3">
+              <h2 className="text-base font-extrabold text-sky-50 group-hover:text-white sm:text-lg">
+                Bot対戦
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-stone-300">
+                入門から3手読みAIまで3段階の強さ＆駒落ち対応。後手視点や「待った」も使えます。
+              </p>
+            </div>
+
+            <div className="mt-3 flex items-center text-xs font-bold text-sky-300">
+              <span>AIと対局する</span>
+              <span className="ml-1 transition-transform group-hover:translate-x-1">
+                →
+              </span>
+            </div>
+          </button>
+
+          {/* Mode 4: Free Play */}
           <button
             type="button"
             onClick={onOpenFreePlay}
@@ -140,54 +253,6 @@ export function HomeScreen({
               </span>
             </div>
           </button>
-
-          {/* Mode 3: Tsume Shogi (Coming soon) */}
-          <div
-            aria-disabled="true"
-            className="relative flex flex-col justify-between rounded-2xl border border-stone-800 bg-stone-900/45 p-4 text-left opacity-60 sm:p-5"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-stone-800 text-2xl">
-                🧩
-              </div>
-              <span className="rounded-full border border-stone-700 bg-stone-800 px-2.5 py-0.5 text-[11px] font-bold text-stone-400">
-                準備中
-              </span>
-            </div>
-
-            <div className="mt-3">
-              <h2 className="text-base font-bold text-stone-300 sm:text-lg">
-                詰将棋
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-stone-400">
-                1手詰み〜3手詰みのパズル問題で終盤力を鍛えられます。
-              </p>
-            </div>
-          </div>
-
-          {/* Mode 4: Bot Battle (Coming soon) */}
-          <div
-            aria-disabled="true"
-            className="relative flex flex-col justify-between rounded-2xl border border-stone-800 bg-stone-900/45 p-4 text-left opacity-60 sm:p-5"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-stone-800 text-2xl">
-                🤖
-              </div>
-              <span className="rounded-full border border-stone-700 bg-stone-800 px-2.5 py-0.5 text-[11px] font-bold text-stone-400">
-                準備中
-              </span>
-            </div>
-
-            <div className="mt-3">
-              <h2 className="text-base font-bold text-stone-300 sm:text-lg">
-                Bot対戦
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-stone-400">
-                やさしいAIから本格AIまでレベルを選んで対戦できます。
-              </p>
-            </div>
-          </div>
         </main>
       </div>
     </div>

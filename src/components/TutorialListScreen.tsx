@@ -14,6 +14,7 @@ interface TutorialListScreenProps {
   getUnitStats: (unit: TutorialUnit) => UnitStats;
   onSelectUnit: (unitId: string) => void;
   onBackHome: () => void;
+  onOpenSettings: () => void;
 }
 
 export function TutorialListScreen({
@@ -23,6 +24,7 @@ export function TutorialListScreen({
   getUnitStats,
   onSelectUnit,
   onBackHome,
+  onOpenSettings,
 }: TutorialListScreenProps) {
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-gradient-to-b from-[#231913] via-[#1a130f] to-[#120d0a] text-stone-100">
@@ -41,9 +43,19 @@ export function TutorialListScreen({
           チュートリアル一覧
         </h1>
 
-        <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-300 tabular-nums">
-          {totalCompleted}/{totalSteps}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-300 tabular-nums">
+            {totalCompleted}/{totalSteps}
+          </span>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="設定"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-stone-700/80 bg-stone-900 text-sm text-stone-200 hover:bg-stone-800 active:scale-95 transition-all"
+          >
+            ⚙️
+          </button>
+        </div>
       </header>
 
       {/* Scrollable Unit Cards */}
